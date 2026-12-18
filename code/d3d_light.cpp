@@ -153,6 +153,9 @@ OPENGL_API void WINAPI glLightf( GLenum light, GLenum pname, GLfloat param )
 		return;
 	}
 
+	// every change of a light must reach the D3D light: D3DState_SetLight only re-submits lights flagged modified (it was flagged at init and after a GL_LIGHTING_BIT pop only, so per-draw glLight calls were dropped)
+	D3DState.LightingState.lightModified[lightIndex] = TRUE;
+
 	switch( pname ) {
 	case GL_CONSTANT_ATTENUATION:
 		D3DState.LightingState.lightAttenuation[lightIndex].x = param;
@@ -183,6 +186,9 @@ OPENGL_API void WINAPI glLightfv( GLenum light, GLenum pname, const GLfloat *par
 		D3DGlobal.lastError = E_INVALIDARG;
 		return;
 	}
+
+	// every change of a light must reach the D3D light: D3DState_SetLight only re-submits lights flagged modified (it was flagged at init and after a GL_LIGHTING_BIT pop only, so per-draw glLight calls were dropped)
+	D3DState.LightingState.lightModified[lightIndex] = TRUE;
 
 	switch( pname ) {
 	case GL_AMBIENT:
