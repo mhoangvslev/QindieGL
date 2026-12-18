@@ -4,7 +4,7 @@
 //   2 = also the GL calls that build that state (bind, matrix ops, viewport, begin/end, draw*)
 //   3 = like 2, with the full world/view/projection matrices on each draw
 // Level 1+ also lists, at every lit draw, the D3D lights the device holds ("d3dlight"), next to the "gl glLight*" lines of level 2.
-// TraceArm=1 (or QINDIEGL_TRACE_ARM): the log window starts at the first frame after the file QindieGL_trace.arm appears in the game folder.
+// TraceArm=1 (or QINDIEGL_TRACE_ARM): the log window starts at the first frame after the file QindieGL_trace.arm appears in the game folder (or Z:\tmp under Wine).
 #ifndef QINDIEGL_D3D_TRACE_H
 #define QINDIEGL_D3D_TRACE_H
 
