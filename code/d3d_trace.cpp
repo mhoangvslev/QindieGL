@@ -27,7 +27,7 @@ static DWORD envOrIni( const char *env, const char *key, DWORD def )
 static void updateActive()
 {
 	if ( s_arm && g_qtraceLevel > 0 ) {
-		if ( GetFileAttributesA( "QindieGL_trace.arm" ) == INVALID_FILE_ATTRIBUTES ) { s_active = false; return; }
+		if ( GetFileAttributesA( "QindieGL_trace.arm" ) == INVALID_FILE_ATTRIBUTES && GetFileAttributesA( "Z:\\tmp\\QindieGL_trace.arm" ) == INVALID_FILE_ATTRIBUTES ) { s_active = false; return; }   // game folder, or /tmp under Wine (the codtest sandbox can only push there)
 		s_arm = false; s_skip = s_frame;
 	}
 	s_active = g_qtraceLevel > 0 && s_frame >= s_skip && ( !s_count || s_frame < s_skip + s_count );
