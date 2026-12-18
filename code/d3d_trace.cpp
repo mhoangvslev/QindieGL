@@ -15,6 +15,7 @@ static DWORD  s_count = 3;        // frames to log (0 = unlimited)
 static DWORD  s_draws = 0, s_ortho = 0, s_3d = 0;
 static GLuint s_boundTex[MAX_D3D_TMU];
 static bool   s_active = false;   // inside a logged frame
+static bool   s_arm = false;      // TraceArm=1: the window opens at the first frame end after the file QindieGL_trace.arm exists (a test starts it once the scene is up)
 
 static DWORD envOrIni( const char *env, const char *key, DWORD def )
 {
@@ -25,6 +26,10 @@ static DWORD envOrIni( const char *env, const char *key, DWORD def )
 
 static void updateActive()
 {
+	if ( s_arm && g_qtraceLevel > 0 ) {
+		if ( GetFileAttributesA( "QindieGL_trace.arm" ) == INVALID_FILE_ATTRIBUTES ) { s_active = false; return; }
+		s_arm = false; s_skip = s_frame;
+	}
 	s_active = g_qtraceLevel > 0 && s_frame >= s_skip && ( !s_count || s_frame < s_skip + s_count );
 	if ( s_active && !s_fp ) {
 		s_fp = fopen( "QindieGL_trace.log", "w" );
@@ -37,6 +42,7 @@ void qtrace_init()
 	g_qtraceLevel = (int)envOrIni( "QINDIEGL_TRACE", "Trace", 0 );
 	s_skip = envOrIni( "QINDIEGL_TRACE_SKIP", "TraceSkipFrames", 0 );
 	s_count = envOrIni( "QINDIEGL_TRACE_FRAMES", "TraceFrames", 3 );
+	s_arm = envOrIni( "QINDIEGL_TRACE_ARM", "TraceArm", 0 ) != 0;
 	memset( s_boundTex, 0, sizeof( s_boundTex ) );
 	if ( g_qtraceLevel )
 		logPrintf( "Trace level %d, skip %u frames, log %u frames -> QindieGL_trace.log\n", g_qtraceLevel, s_skip, s_count );
@@ -131,6 +137,15 @@ void qtrace_draw( const char *src, GLenum glmode, int count )
 		t->Release();
 	}
 	fputc( '\n', s_fp );
+	if ( lighting ) {      // the D3D side of the GL light calls: what the device really holds for every enabled light at this draw (compare with the preceding "gl glLight*" lines)
+		for ( int i = 0; i < D3DGlobal.maxActiveLights; ++i ) {
+			BOOL on = FALSE; D3DLIGHT9 dl;
+			if ( !D3DState.EnableState.lightEnabled[i] || FAILED( dev->GetLightEnable( i, &on ) ) || !on || FAILED( dev->GetLight( i, &dl ) ) ) continue;
+			fprintf( s_fp, "  d3dlight L%d type=%d dif=%.3f %.3f %.3f %.3f amb=%.3f %.3f %.3f dir=%.3f %.3f %.3f pos=%.3f %.3f %.3f\n", i, (int)dl.Type,
+				dl.Diffuse.r, dl.Diffuse.g, dl.Diffuse.b, dl.Diffuse.a, dl.Ambient.r, dl.Ambient.g, dl.Ambient.b,
+				dl.Direction.x, dl.Direction.y, dl.Direction.z, dl.Position.x, dl.Position.y, dl.Position.z );
+		}
+	}
 	if ( g_qtraceLevel >= 3 ) {
 		printMat( "W", w ); printMat( "V", v ); printMat( "P", p );
 	}
