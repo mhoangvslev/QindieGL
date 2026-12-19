@@ -23,6 +23,7 @@
 #include "d3d_state.hpp"
 #include "d3d_utils.hpp"
 #include "d3d_matrix_stack.hpp"
+#include "d3d_trace.hpp"
 
 //==================================================================================
 // Light operations
@@ -153,6 +154,9 @@ OPENGL_API void WINAPI glLightf( GLenum light, GLenum pname, GLfloat param )
 		return;
 	}
 
+	// every change of a light must reach the D3D light: D3DState_SetLight only re-submits lights flagged modified (it was flagged at init and after a GL_LIGHTING_BIT pop only, so per-draw glLight calls were dropped)
+	D3DState.LightingState.lightModified[lightIndex] = TRUE;
+
 	switch( pname ) {
 	case GL_CONSTANT_ATTENUATION:
 		D3DState.LightingState.lightAttenuation[lightIndex].x = param;
@@ -174,6 +178,7 @@ OPENGL_API void WINAPI glLightf( GLenum light, GLenum pname, GLfloat param )
 		D3DGlobal.lastError = E_INVALIDARG;
 		return;
 	}
+	QTRACE_GL( "glLightf L%d pname=0x%x %g", lightIndex, pname, param );
 }
 OPENGL_API void WINAPI glLightfv( GLenum light, GLenum pname, const GLfloat *params )
 {
@@ -183,6 +188,9 @@ OPENGL_API void WINAPI glLightfv( GLenum light, GLenum pname, const GLfloat *par
 		D3DGlobal.lastError = E_INVALIDARG;
 		return;
 	}
+
+	// every change of a light must reach the D3D light: D3DState_SetLight only re-submits lights flagged modified (it was flagged at init and after a GL_LIGHTING_BIT pop only, so per-draw glLight calls were dropped)
+	D3DState.LightingState.lightModified[lightIndex] = TRUE;
 
 	switch( pname ) {
 	case GL_AMBIENT:
@@ -261,6 +269,7 @@ OPENGL_API void WINAPI glLightfv( GLenum light, GLenum pname, const GLfloat *par
 		D3DGlobal.lastError = E_INVALIDARG;
 		return;
 	}
+	QTRACE_GL( "glLightfv L%d pname=0x%x %g %g %g %g", lightIndex, pname, params[0], params[1], params[2], ( pname == GL_POSITION || pname == GL_AMBIENT || pname == GL_DIFFUSE || pname == GL_SPECULAR ) ? params[3] : 0.0f );
 }
 OPENGL_API void WINAPI glLighti( GLenum light, GLenum pname, GLint param )
 {

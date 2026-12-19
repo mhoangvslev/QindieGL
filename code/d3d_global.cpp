@@ -20,6 +20,7 @@
 ***************************************************************************/
 #include "d3d_wrapper.hpp"
 #include "d3d_global.hpp"
+#include "d3d_trace.hpp"
 #include "d3d_state.hpp"
 #include "d3d_utils.hpp"
 #include "d3d_immediate.hpp"
@@ -817,7 +818,9 @@ static bool D3DGlobal_SetupPresentParams( int width, int height, int bpp, BOOL w
 
 	D3DGlobal.hPresentParams.FullScreen_RefreshRateInHz = D3DGlobal.hCurrentMode.RefreshRate;
 	D3DGlobal.hPresentParams.Windowed = windowed;
-	D3DGlobal.hPresentParams.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
+	// A windowed device is composed by the desktop window manager, which already syncs to the display: asking the driver for a vsync interval on top made every Present block ~28 ms on a 240 Hz
+	// display with the GPU idle (measured: 0 bots 25 fps -> 141 fps, 64 bots 12 -> 22 fps). Only a fullscreen device presents with the vsync interval.
+	D3DGlobal.hPresentParams.PresentationInterval = windowed ? D3DPRESENT_INTERVAL_IMMEDIATE : D3DPRESENT_INTERVAL_ONE;
 
 	// request 1 backbuffer
 	D3DGlobal.hPresentParams.BackBufferCount = 1;
@@ -970,6 +973,7 @@ OPENGL_API HGLRC WINAPI wrap_wglCreateContext( HDC hdc )
 	D3DGlobal.settings.drawcallFastPath = D3DGlobal_GetRegistryValue( "DrawCallFastPath", "Settings", 0 );
 	D3DGlobal.settings.texcoordFix = D3DGlobal_GetRegistryValue( "TexCoordFix", "Settings", 0 );
 	D3DGlobal.settings.useSSE = D3DGlobal_GetRegistryValue( "UseSSE", "Settings", 0 );
+	qtrace_init();
 
 	//Note: remixapi also read in D3DGlobal_InitializeDirect3D above
 	D3DGlobal.settings.game.remixapi = D3DGlobal_ReadGameConf( "remixapi" );
@@ -1432,6 +1436,11 @@ OPENGL_API BOOL WINAPI wrap_wglSwapBuffers( HDC )
 		return TRUE;
 	}
 
+	// A frame that issued no draw call (e.g. the engine's main menu while an external UI owns the screen) still has to be presented: overlays that hook
+	// Present (codui) only run when a frame is presented, so skipping it froze them until something drew again.
+	if (!D3DGlobal.sceneBegan)
+		D3DState_AssureBeginScene();
+
 	if (D3DGlobal.sceneBegan)
 	{
 		// see do we need to reset the viewport as D3D restricts present to the client viewport
@@ -1486,6 +1495,7 @@ OPENGL_API BOOL WINAPI wrap_wglSwapBuffers( HDC )
 			}
 		}
 
+		qtrace_frame_end();
 		matrix_detect_frame_ended();
 #ifndef QINDIEGLSRC_NO_REMIX
 		hook_frame_ended();
