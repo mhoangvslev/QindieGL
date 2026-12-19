@@ -2,6 +2,7 @@
 #include "d3d_wrapper.hpp"
 #include "d3d_global.hpp"
 #include "d3d_state.hpp"
+#include "d3d_array.hpp"
 #include "d3d_trace.hpp"
 #include <stdarg.h>
 #include <stdlib.h>
@@ -137,6 +138,16 @@ void qtrace_draw( const char *src, GLenum glmode, int count )
 		t->Release();
 	}
 	fputc( '\n', s_fp );
+	if ( g_qtraceLevel >= 2 ) {      // where the vertex colour of this draw comes from: the GL colour array (type / stride / first colours) or the current colour
+		const D3DVAInfo &ci = D3DState.ClientVertexArrayState.colorInfo;
+		const bool arr = ( D3DState.ClientVertexArrayState.vertexArrayEnable & VA_ENABLE_COLOR_BIT ) != 0;
+		fprintf( s_fp, "  colour array=%d size=%d type=0x%x stride=%d cur=%08x", arr, ci.elementCount, (unsigned)ci.elementType, (int)ci.stride, (unsigned)D3DState.CurrentState.currentColor );
+		if ( arr && ci.data && ci.elementType == GL_UNSIGNED_BYTE && ci.elementCount >= 3 && count >= 3 ) {
+			const int st = ci.stride ? ci.stride : ci.elementCount;
+			for ( int k = 0; k < 3; ++k ) { const GLubyte *c = ci.data + k * st; fprintf( s_fp, " [%u %u %u %u]", c[0], c[1], c[2], ci.elementCount > 3 ? c[3] : 255u ); }
+		}
+		fputc( '\n', s_fp );
+	}
 	if ( lighting ) {      // the D3D side of the GL light calls: what the device really holds for every enabled light at this draw (compare with the preceding "gl glLight*" lines)
 		for ( int i = 0; i < D3DGlobal.maxActiveLights; ++i ) {
 			BOOL on = FALSE; D3DLIGHT9 dl;
